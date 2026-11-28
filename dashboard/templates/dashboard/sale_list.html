@@ -1,0 +1,37 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Sales · SalesPulse{% endblock %}
+{% block heading %}Sales{% endblock %}
+{% block subtitle %}Every order, newest first{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <form method="get" class="filters">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search customer or order number..." class="input">
+    <button type="submit" class="btn btn-ghost">Search</button>
+  </form>
+</div>
+
+<div class="panel table-panel">
+  <table class="table">
+    <thead>
+      <tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th class="right">Details</th></tr>
+    </thead>
+    <tbody>
+      {% for o in page %}
+      <tr>
+        <td>#{{ o.pk }}</td>
+        <td>{{ o.customer.name }}</td>
+        <td>{{ o.order_date|date:"d M Y, H:i" }}</td>
+        <td>{{ o.item_count|default:0 }}</td>
+        <td>₹{{ o.total|default:0|floatformat:0 }}</td>
+        <td class="right"><a href="{% url 'sale_detail' o.pk %}" class="link">View</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="empty">No orders found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% include 'dashboard/_pager.html' %}
+{% endblock %}

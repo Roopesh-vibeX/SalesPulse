@@ -1,0 +1,54 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Products · SalesPulse{% endblock %}
+{% block heading %}Products{% endblock %}
+{% block subtitle %}Manage your catalog, prices and stock{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <form method="get" class="filters">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search products..." class="input">
+    <select name="category" class="input">
+      <option value="">All categories</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" {% if cat == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-ghost">Filter</button>
+  </form>
+  <a href="{% url 'product_add' %}" class="btn btn-primary">+ Add Product</a>
+</div>
+
+<div class="panel table-panel">
+  <table class="table">
+    <thead>
+      <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th class="right">Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for p in page %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>{{ p.category.name }}</td>
+        <td>₹{{ p.price }}</td>
+        <td>{% if p.stock < 30 %}<span class="badge low">{{ p.stock }} · low</span>{% else %}{{ p.stock }}{% endif %}</td>
+        <td class="right">
+          <a href="{% url 'product_edit' p.pk %}" class="link">Edit</a>
+          <a href="{% url 'product_delete' p.pk %}" class="link danger">Delete</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="empty">No products found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pager">
+  {% if page.has_previous %}
+  <a class="btn btn-ghost" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.previous_page_number }}">← Prev</a>
+  {% endif %}
+  <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+  <a class="btn btn-ghost" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.next_page_number }}">Next →</a>
+  {% endif %}
+</div>
+{% endblock %}

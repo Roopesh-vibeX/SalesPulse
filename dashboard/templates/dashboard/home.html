@@ -1,0 +1,68 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+<section class="cards">
+  <div class="card"><p>Total Revenue</p><h2 class="count">₹{{ revenue }}</h2><span class="tag">All time</span></div>
+  <div class="card"><p>Orders</p><h2 class="count">{{ orders }}</h2><span class="tag">All time</span></div>
+  <div class="card"><p>Customers</p><h2 class="count">{{ customers }}</h2><span class="tag">Registered</span></div>
+  <div class="card"><p>Products</p><h2 class="count">{{ products }}</h2><span class="tag">In catalog</span></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h3>Sales Overview</h3>
+    <span class="muted">Monthly revenue · latest month in progress</span>
+  </div>
+  <div class="chart-box"><canvas id="monthlyChart"></canvas></div>
+</section>
+
+<section class="grid-2 section-gap">
+  <div class="panel table-panel">
+    <div class="panel-head">
+      <h3>Recent orders</h3>
+      <a href="{% url 'sale_list' %}" class="link">View all</a>
+    </div>
+    <table class="table">
+      <thead>
+        <tr><th>Order</th><th>Customer</th><th class="right">Total</th></tr>
+      </thead>
+      <tbody>
+        {% for o in recent_orders %}
+        <tr>
+          <td><a href="{% url 'sale_detail' o.pk %}" class="link" style="margin-left:0">#{{ o.pk }}</a></td>
+          <td>{{ o.customer.name }}</td>
+          <td class="right">₹{{ o.total|default:0|floatformat:0 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="empty">No orders yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel table-panel">
+    <div class="panel-head">
+      <h3>Low stock</h3>
+      <a href="{% url 'product_list' %}" class="link">Manage products</a>
+    </div>
+    <table class="table">
+      <thead>
+        <tr><th>Product</th><th>Category</th><th class="right">In stock</th></tr>
+      </thead>
+      <tbody>
+        {% for p in low_stock %}
+        <tr>
+          <td>{{ p.name }}</td>
+          <td>{{ p.category.name }}</td>
+          <td class="right"><span class="badge low">{{ p.stock }} left</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="empty">All products are well stocked.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{ charts|json_script:"chart-data" }}
+{% endblock %}

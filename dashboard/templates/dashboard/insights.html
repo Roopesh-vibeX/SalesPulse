@@ -1,0 +1,74 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Insights · SalesPulse{% endblock %}
+{% block heading %}Insights{% endblock %}
+{% block subtitle %}What sells, where it sells, and what is bought together{% endblock %}
+
+{% block content %}
+<section class="grid-2">
+  <div class="panel">
+    <div class="panel-head"><h3>Top 5 products</h3><span class="muted">By revenue</span></div>
+    <div class="chart-box"><canvas id="productsChart"></canvas></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Category share</h3><span class="muted">Share of revenue</span></div>
+    <div class="chart-box"><canvas id="categoriesChart"></canvas></div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h3>Sales by city</h3><span class="muted">Revenue per city</span></div>
+  <div class="chart-box"><canvas id="citiesChart"></canvas></div>
+</section>
+
+<!-- ---------- Frequently bought together (Apriori) ---------- -->
+<div class="section-head" id="apriori">
+  <h3>Frequently bought together</h3>
+  <span class="muted">Apriori algorithm · {{ n_orders }} orders analysed</span>
+</div>
+
+<form method="get" action="{% url 'insights' %}#apriori" class="filters apriori-form">
+  <label>Min support (%)
+    <input type="number" name="support" value="{{ support|floatformat:'-1' }}" step="0.5" min="0.5" max="50" class="input">
+  </label>
+  <label>Min confidence (%)
+    <input type="number" name="confidence" value="{{ confidence|floatformat:'-1' }}" step="5" min="5" max="100" class="input">
+  </label>
+  <button type="submit" class="btn btn-primary">Run Apriori</button>
+</form>
+
+<div class="panel table-panel">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>If a customer buys</th>
+        <th>They also buy</th>
+        <th>Support</th>
+        <th>Confidence</th>
+        <th class="right">Lift</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rules %}
+      <tr>
+        <td>{{ r.antecedent|join:" + " }}</td>
+        <td>{{ r.consequent|join:" + " }}</td>
+        <td>{{ r.support }}%</td>
+        <td>{{ r.confidence }}%</td>
+        <td class="right"><span class="lift">{{ r.lift }}×</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="empty">No rules found. Try lowering the support or confidence.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<details class="howto">
+  <summary>How to read this table</summary>
+  <p><strong>Support:</strong> how often the items appear together across all orders.</p>
+  <p><strong>Confidence:</strong> of the orders that contain the first item, the share that also contain the second.</p>
+  <p><strong>Lift:</strong> how much stronger the link is than coincidence. Above 1× means the items really go together.</p>
+</details>
+
+{{ charts|json_script:"chart-data" }}
+{% endblock %}

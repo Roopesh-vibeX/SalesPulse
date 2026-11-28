@@ -1,0 +1,32 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Order #{{ order.pk }} · SalesPulse{% endblock %}
+{% block heading %}Order #{{ order.pk }}{% endblock %}
+{% block subtitle %}Items in this order{% endblock %}
+
+{% block content %}
+<section class="cards">
+  <div class="card"><p>Customer</p><h2>{{ order.customer.name }}</h2><span class="tag">{{ order.customer.city }}</span></div>
+  <div class="card"><p>Date</p><h2>{{ order.order_date|date:"d M Y" }}</h2><span class="tag">{{ order.order_date|date:"H:i" }}</span></div>
+  <div class="card"><p>Order total</p><h2>₹{{ total|floatformat:0 }}</h2><span class="tag">{{ items|length }} product{{ items|length|pluralize }}</span></div>
+</section>
+
+<div class="panel table-panel">
+  <table class="table">
+    <thead>
+      <tr><th>Product</th><th>Quantity</th><th>Unit price</th><th class="right">Subtotal</th></tr>
+    </thead>
+    <tbody>
+      {% for i in items %}
+      <tr>
+        <td>{{ i.product.name }}</td>
+        <td>{{ i.quantity }}</td>
+        <td>₹{{ i.unit_price }}</td>
+        <td class="right">₹{{ i.subtotal }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pager"><a href="{% url 'sale_list' %}" class="btn btn-ghost">← Back to sales</a></div>
+{% endblock %}
