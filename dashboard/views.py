@@ -9,7 +9,36 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ProductForm
 from .apriori import run_apriori
 from .models import Category, Customer, Order, OrderItem, Product
+from django.contrib.auth.views import LoginView
+from django.core.cache import cache
 
+class LimitedLoginView(LoginView):
+    """Blocks a username+IP for 5 minutes after 5 wrong passwords."""
+    template_name = "dashboard/login.html"
+    redirect_authenticated_user = True
+    MAX_TRIES = 5
+    LOCK_SECONDS = 300
+
+    def _key(self, request):
+        user = request.POST.get("username", "").lower()
+        ip = request.META.get("REMOTE_ADDR", "")
+        return f"login_fail_{user}_{ip}"
+
+    def post(self, request, *args, **kwargs):
+        if cache.get(self._key(request), 0) >= self.MAX_TRIES:
+            form = self.get_form()
+            form.add_error(None, "Too many failed attempts. Try again in 5 minutes.")
+            return self.render_to_response(self.get_context_data(form=form))
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        key = self._key(self.request)
+        cache.set(key, cache.get(key, 0) + 1, self.LOCK_SECONDS)
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        cache.delete(self._key(self.request))
+        return super().form_valid(form)
 
 def line_total(prefix=""):
     """quantity x unit_price, usable from any related table via prefix."""
