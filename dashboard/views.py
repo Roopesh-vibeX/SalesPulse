@@ -6,7 +6,8 @@ from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .forms import ProductForm
+from django.db import transaction
+from .forms import CustomerForm, ProductForm
 from .apriori import run_apriori
 from .models import Category, Customer, Order, OrderItem, Product
 from django.contrib.auth.views import LoginView
@@ -207,6 +208,41 @@ def product_delete(request, pk):
 # ---------- Customers ----------
 
 @login_required
+def customer_add(request):
+    form = CustomerForm(request.POST or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Customer added successfully.")
+        return redirect("customer_list")
+    return render(request, "dashboard/customer_form.html", {"form": form, "title": "Add Customer"})
+
+
+@login_required
+def customer_edit(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    form = CustomerForm(request.POST or None, instance=customer)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Customer updated successfully.")
+        return redirect("customer_list")
+    return render(request, "dashboard/customer_form.html", {"form": form, "title": "Edit Customer"})
+
+
+@login_required
+def customer_delete(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    if customer.orders.exists():
+        messages.error(request, f"'{customer.name}' has orders, so cannot be deleted.")
+        return redirect("customer_list")
+    if request.method == "POST":
+        customer.delete()
+        messages.success(request, "Customer deleted.")
+        return redirect("customer_list")
+    return render(request, "dashboard/customer_confirm_delete.html", {"customer": customer})
+
+
+
+@login_required
 def customer_list(request):
     q = request.GET.get("q", "").strip()
 
@@ -254,3 +290,66 @@ def sale_detail(request, pk):
     total = sum(item.subtotal() for item in items)
     return render(request, "dashboard/sale_detail.html",
                   {"order": order, "items": items, "total": total})
+
+
+# ---------- New Sale (billing) ----------
+
+@login_required
+def sale_add(request):
+    customers = Customer.objects.order_by("name")
+    products = Product.objects.select_related("category").order_by("name")
+    error = None
+    chosen_customer = ""
+    chosen_rows = []
+
+    if request.method == "POST":
+        chosen_customer = request.POST.get("customer", "")
+        pids = request.POST.getlist("product")
+        qtys = request.POST.getlist("quantity")
+        chosen_rows = list(zip(pids, qtys))
+
+        # merge duplicate products into one line
+        wanted = {}
+        try:
+            for pid, qty in chosen_rows:
+                if not pid:
+                    continue
+                qty = int(qty)
+                if qty < 1:
+                    raise ValueError
+                wanted[int(pid)] = wanted.get(int(pid), 0) + qty
+            customer = Customer.objects.get(pk=int(chosen_customer))
+        except (ValueError, Customer.DoesNotExist):
+            customer = None
+            error = "Choose a customer and enter a whole-number quantity of 1 or more."
+
+        if not error and not wanted:
+            error = "Add at least one product to the bill."
+
+        if not error:
+            with transaction.atomic():
+                locked = {p.pk: p for p in
+                          Product.objects.select_for_update().filter(pk__in=wanted)}
+                if len(locked) != len(wanted):
+                    error = "One of the products no longer exists."
+                else:
+                    for pid, qty in wanted.items():
+                        if qty > locked[pid].stock:
+                            error = (f"Not enough stock for '{locked[pid].name}': "
+                                     f"{locked[pid].stock} left, {qty} requested.")
+                            break
+                if not error:
+                    order = Order.objects.create(customer=customer)
+                    for pid, qty in wanted.items():
+                        p = locked[pid]
+                        OrderItem.objects.create(order=order, product=p,
+                                                 quantity=qty, unit_price=p.price)
+                        p.stock -= qty
+                        p.save(update_fields=["stock"])
+                    messages.success(request, f"Sale #{order.pk} saved. Stock updated.")
+                    return redirect("sale_detail", pk=order.pk)
+
+    context = {"customers": customers, "products": products, "error": error,
+               "chosen_customer": chosen_customer,
+               "chosen_rows": chosen_rows or [("", "1")]}
+    return render(request, "dashboard/sale_form.html", context)

@@ -98,3 +98,40 @@ class AprioriTests(TestCase):
         result = run_apriori(baskets, min_support=0.2, min_confidence=0.3, min_lift=1.0)
         self.assertTrue(result)
         self.assertIn("Butter", str(result))
+
+class BillingTests(TestCase):
+    """TC-10 to TC-13: New Sale screen and customer management."""
+
+    def setUp(self):
+        User.objects.create_user("owner", password="pass12345")
+        self.client.login(username="owner", password="pass12345")
+        self.customer = Customer.objects.create(name="Asha", email="a@x.com", city="Indore")
+
+    def post_sale(self, product, qty):
+        return self.client.post(reverse("sale_add"), {
+            "customer": self.customer.pk, "product": [product.pk], "quantity": [qty]})
+
+    def test_sale_reduces_stock(self):
+        product = make_product(stock=10)
+        self.post_sale(product, 3)
+        product.refresh_from_db()
+        self.assertEqual(product.stock, 7)
+        item = OrderItem.objects.get()
+        self.assertEqual(item.unit_price, Decimal("40.00"))
+
+    def test_sale_blocked_when_stock_low(self):
+        product = make_product(stock=2)
+        self.post_sale(product, 5)
+        product.refresh_from_db()
+        self.assertEqual(product.stock, 2)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_add_customer(self):
+        self.client.post(reverse("customer_add"),
+                         {"name": "Ravi", "email": "r@x.com", "city": "Bhopal"})
+        self.assertTrue(Customer.objects.filter(email="r@x.com").exists())
+
+    def test_customer_with_orders_cannot_be_deleted(self):
+        Order.objects.create(customer=self.customer)
+        self.client.post(reverse("customer_delete", args=[self.customer.pk]))
+        self.assertTrue(Customer.objects.filter(pk=self.customer.pk).exists())
